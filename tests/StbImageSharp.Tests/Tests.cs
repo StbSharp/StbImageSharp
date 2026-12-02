@@ -117,5 +117,109 @@ namespace StbImageSharp.Tests
 
 			Assert.Equal(0, StbImage.NativeAllocations);
 		}
+
+		[Theory]
+		[InlineData("IDockable.png", 715, 426, ColorComponents.RedGreenBlueAlpha)]
+		[InlineData("DockPanes.jpg", 609, 406, ColorComponents.RedGreenBlue)]
+		public void LoadFromNonSeekableStream(string filename, int width, int height, ColorComponents colorComponents)
+		{
+			ImageResult seekableResult;
+			using (var stream = _assembly.OpenResourceStream(filename))
+			{
+				seekableResult = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+			}
+
+			ImageResult nonSeekableResult;
+			using (var inner = _assembly.OpenResourceStream(filename))
+			using (var stream = new NonSeekableStream(inner))
+			{
+				nonSeekableResult = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+				Assert.True(stream.CanRead);
+			}
+
+			Assert.NotNull(nonSeekableResult);
+			Assert.Equal(width, nonSeekableResult.Width);
+			Assert.Equal(height, nonSeekableResult.Height);
+			Assert.Equal(colorComponents, nonSeekableResult.SourceComp);
+			Assert.Equal(seekableResult.Data, nonSeekableResult.Data);
+		}
+
+		[Theory]
+		[InlineData("sample_1280×853.hdr", 1280, 853, ColorComponents.RedGreenBlue)]
+		public void LoadHdrFromNonSeekableStream(string filename, int width, int height, ColorComponents colorComponents)
+		{
+			ImageResultFloat seekableResult;
+			using (var stream = _assembly.OpenResourceStream(filename))
+			{
+				seekableResult = ImageResultFloat.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+			}
+
+			ImageResultFloat nonSeekableResult;
+			using (var inner = _assembly.OpenResourceStream(filename))
+			using (var stream = new NonSeekableStream(inner))
+			{
+				nonSeekableResult = ImageResultFloat.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+				Assert.True(stream.CanRead);
+			}
+
+			Assert.NotNull(nonSeekableResult);
+			Assert.Equal(width, nonSeekableResult.Width);
+			Assert.Equal(height, nonSeekableResult.Height);
+			Assert.Equal(colorComponents, nonSeekableResult.SourceComp);
+			Assert.Equal(seekableResult.Data, nonSeekableResult.Data);
+		}
+
+		[Theory]
+		[InlineData("sample_1280×853.hdr", 1280, 853, ColorComponents.RedGreenBlue)]
+		[InlineData("DockPanes.jpg", 609, 406, ColorComponents.RedGreenBlue)]
+		public void InfoFromNonSeekableStream(string filename, int width, int height, ColorComponents colorComponents)
+		{
+			ImageInfo? result;
+			using (var inner = _assembly.OpenResourceStream(filename))
+			using (var stream = new NonSeekableStream(inner))
+			{
+				result = ImageInfo.FromStream(stream);
+				Assert.True(stream.CanRead);
+			}
+
+			Assert.NotNull(result);
+			Assert.Equal(width, result.Value.Width);
+			Assert.Equal(height, result.Value.Height);
+			Assert.Equal(colorComponents, result.Value.ColorComponents);
+		}
+
+		private sealed class NonSeekableStream : Stream
+		{
+			private readonly Stream _inner;
+			private bool _disposed;
+
+			public NonSeekableStream(Stream inner)
+			{
+				_inner = inner;
+			}
+
+			public override bool CanRead => !_disposed && _inner.CanRead;
+			public override bool CanSeek => false;
+			public override bool CanWrite => false;
+			public override long Length => throw new NotSupportedException();
+
+			public override long Position
+			{
+				get => throw new NotSupportedException();
+				set => throw new NotSupportedException();
+			}
+
+			public override void Flush() => _inner.Flush();
+			public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+			public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+			public override void SetLength(long value) => throw new NotSupportedException();
+			public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+			protected override void Dispose(bool disposing)
+			{
+				_disposed = true;
+				base.Dispose(disposing);
+			}
+		}
 	}
 }

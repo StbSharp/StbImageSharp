@@ -38,7 +38,17 @@ namespace StbImageSharp
 				if (stream == null)
 					throw new ArgumentNullException("stream");
 
-				_stream = stream;
+				if (!stream.CanSeek)
+				{
+					var ms = new MemoryStream();
+					stream.CopyTo(ms);
+					ms.Seek(0, SeekOrigin.Begin);
+					_stream = ms;
+				}
+				else
+				{
+					_stream = stream;
+				}
 			}
 
 			public Stream Stream
